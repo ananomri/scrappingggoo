@@ -1,0 +1,37 @@
+version: "3.9"
+
+services:
+  scraper:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: universal-web-extractor:latest
+    container_name: web-extractor
+    environment:
+      - SELENIUM_HEADLESS=true
+      - LOG_LEVEL=INFO
+      - MAX_PAGES=10
+      - MAX_RETRIES=3
+      - REQUEST_TIMEOUT=30
+    volumes:
+      # Mount outputs so files persist on the host
+      - ./outputs:/app/outputs
+    # Override CMD to run a specific URL:
+    # docker-compose run scraper https://books.toscrape.com --paginate
+    command: ["--help"]
+    restart: "no"
+
+  test:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: universal-web-extractor:latest
+    container_name: web-extractor-test
+    environment:
+      - SELENIUM_HEADLESS=true
+      - LOG_LEVEL=DEBUG
+    volumes:
+      - ./outputs:/app/outputs
+    entrypoint: ["python", "-m", "pytest"]
+    command: ["tests/", "-v", "--tb=short"]
+    restart: "no"
