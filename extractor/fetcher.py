@@ -171,7 +171,20 @@ class RequestsFetcher:
                     )
                 break
 
+            encoding = resp.headers.get("Content-Encoding", "plain")
+            ctype = resp.headers.get("Content-Type", "")
+            logger.debug(f"Response status: {resp.status_code}, Encoding: {encoding}, Type: {ctype}")
+
             html = resp.text
+
+            # Safety check: if text looks like binary (lots of control chars), log warning
+            if self._is_likely_binary(html):
+                logger.warning(
+                    f"Decoded text contains binary-like sequences. "
+                    f"Possible missing decoder for encoding: {encoding}. "
+                    "Ensure 'brotli' or appropriate library is installed."
+                )
+
             all_htmls.append(html)
             combined_soup_parts.append(html)
             pages += 1
@@ -200,6 +213,17 @@ class RequestsFetcher:
             all_htmls=all_htmls,
             pages_fetched=pages,
         )
+
+    def _is_likely_binary(self, text: str) -> bool:
+        """Heuristic to detect if decoded string is actually binary/corrupted."""
+        if not text:
+            return False
+        # Check ratio of control/non-printable characters in first 500 chars
+        sample = text[:500]
+        control_chars = sum(1 for c in sample if ord(c) < 32 and c not in "\n\r\t")
+        if len(sample) > 0 and (control_chars / len(sample)) > 0.1:
+            return True
+        return False
 
 
 # ── Selenium-based Fetcher ────────────────────────────────────────────────────
